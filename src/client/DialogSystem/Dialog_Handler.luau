@@ -14,18 +14,6 @@ local NPCClass      = require(Modules.NPC_Class)
 local DialogHandler = {}
 local lcl = {}
 
--- Player
-local plr = Players.LocalPlayer
-
--- NPC
-local NPCs = Workspace.NPCs
-
--- GUI
-local playerGui = plr.PlayerGui
-local dialog = playerGui:WaitForChild("Dialog")
-local bubble = dialog.Bubble
-local dialogArea = bubble.DialogArea
-
 -- Sound
 local DialogSFXFolder = SoundService.DialogSFX
 local nextSound = DialogSFXFolder.Next
@@ -52,7 +40,6 @@ function DialogHandler.init():nil
             end)
 
             local newNPC = NPCClass.new(modData)
-            print(newNPC)
         end
     end
 end
