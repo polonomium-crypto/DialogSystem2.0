@@ -5,6 +5,7 @@
 
 -- [Services]
 local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 -- [Modules]
@@ -32,6 +33,12 @@ end
 function plrMod.resetCam()
     cam.CameraType = Enum.CameraType.Custom
     cam.CameraSubject = humanoid
+end
+
+function plrMod.resetCamPosition(OGPos:CFrame, easingStyle:Enum, duration:number)
+    local tweenInfo = TweenInfo.new(duration, easingStyle)
+    local goal = {CFrame = OGPos}
+    TweenService:Create(cam, tweenInfo, goal):Play()
 end
 
 return plrMod

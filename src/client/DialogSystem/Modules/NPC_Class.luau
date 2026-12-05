@@ -1,13 +1,22 @@
+--[[
+    #Notes:
+        1. Make sure the bubble design are in one folder.
+        2. The folder "BubbleDesigns" should only contain 1 folder when in use.
+]]
+
 -- [Services]
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
+local SoundService = game:GetService("SoundService")
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
 
 -- [Modules]
 local Modules = script.Parent
+local Configs = script.Parent.Parent.Config
 local DialogModule = require(Modules.Dialog_Module)
 local PlayerModule = require(Modules.Player_Module)
+local DialogConfig = require(Configs.Dialog_Config)
 
 -- [Types]
 export type NPC = {
@@ -21,11 +30,16 @@ export type NPC = {
     IN_DIALOG: boolean,
     CAM_POSITION_DURATION: number,
     CAM_OFFSET: CFrame,
+
+    counter:IntValue,
+    spawn:thread,
 }
 
 -- [General variables] --------------------------------------------------------------------------
 local NPC:NPC = {}  -- NPC being type NPC is weird to look at lol
 NPC.__index = NPC
+
+local lcl = {} -- Local functions
 
 -- Player
 local plr = Players.LocalPlayer
@@ -40,6 +54,16 @@ local playerGui = plr.PlayerGui
 local dialog = playerGui:WaitForChild("Dialog")
 local bubble = dialog.Bubble
 local dialogArea = bubble.DialogArea
+
+-- Sound
+local DialogSFX = SoundService.DialogSFX
+local bubbleAppearSound = DialogSFX.BubbleAppear
+local bubbleDisappearSound = DialogSFX.BubbleDisappear
+local nextSound = DialogSFX.Next
+
+-- Misc variables
+local controlDb = true -- Debounce so button press doesn't happene multiple times in a short time.
+local OGCamPos:CFrame -- The original position of the camera.
 -------------------------------------------------------------------------------------------------
 
 function NPC.new(data:table)
@@ -56,6 +80,7 @@ function NPC.new(data:table)
         return
     end
 
+    -- Character Configs
     self.NAME = data.NAME
     self.MODEL = data.MODEL
     self.PP = data.MODEL.DialogPoint.ProximityPrompt
@@ -66,7 +91,10 @@ function NPC.new(data:table)
     self.CAM_POSITION_DURATION = data.CAM_POSITION_DURATION
     self.CAM_OFFSET = data.CAM_OFFSET
 
+    -- Local Variables
     self.IN_DIALOG = false
+    self.counter = 1
+    self.spawn = nil -- Thread 
 
     -- Binding ProxPrompts to their dialog events
     self.PP.Triggered:Connect(function () self:startUp() end)
@@ -86,15 +114,18 @@ function NPC:startUp()
 
     -- Disabling players control of cam and position the cam
     cam.CameraType = Enum.CameraType.Scriptable
+    OGCamPos = cam.CFrame
     local targetNPC = self.MODEL:FindFirstChild("DialogPoint")
     local positionCamTweenInfo = TweenInfo.new(self.CAM_POSITION_DURATION, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut)
     local pos = targetNPC.CFrame.LookVector * self.CAM_OFFSET.X + targetNPC.CFrame.RightVector * self.CAM_OFFSET.Z + targetNPC.CFrame.UpVector * self.CAM_OFFSET.Y + targetNPC.Position --Positioning the cam relative to the dialog Point
     local positionCamGoal = {CFrame = CFrame.lookAt(pos, targetNPC.Position)}   -- Making sure the camera is looking at the NPC
     local camMoveTween = TweenService:Create(cam, positionCamTweenInfo, positionCamGoal)
-    camMoveTween:Play()
+
+    bubbleAppearSound:Play() -- Play starting sound.
+    camMoveTween:Play() -- Play the animation for the cam.
 
     -- Binding input
-    ContextActionService:BindAction("Next", dialogInput, true, Enum.UserInputType.MouseButton1)
+    ContextActionService:BindAction("Next", function(actionName, inputState) self:dialogInput(actionName, inputState) end, true, Enum.UserInputType.MouseButton1)
 
     --Reset Dialog area. (AKA removing all old prints)
     dialogArea:ClearAllChildren()
@@ -120,16 +151,107 @@ function NPC:startUp()
     local startingTweenInfo = TweenInfo.new(1, Enum.EasingStyle.Cubic)
     local startingBubbleGoal = {Position = bubble.Position + UDim2.fromScale(0, -0.1)}
     local startingAssetGoal = {ImageTransparency = 0}
-    TweenService:Create(bubble, startingTweenInfo, startingBubbleGoal):Play() -- Tweening the bubble to come in from the buttom.
-    for _, v:ImageLabel in bubbleAsset:GetChildren() do
-        TweenService:Create(v, startingTweenInfo, startingAssetGoal):Play() -- Tweening all parts of the asset of the bubble to fade in.
-    end
+    local startAnim = TweenService:Create(bubble, startingTweenInfo, startingBubbleGoal) -- Tweening the bubble to come in from the buttom.
+    startAnim:Play()
+    -- for _, v:ImageLabel in bubbleAsset:GetChildren() do
+    --     TweenService:Create(v, startingTweenInfo, startingAssetGoal):Play() 
+    -- end
+    lcl.fadeTransparent(bubbleAsset, 1, Enum.EasingStyle.Cubic, 0) -- Tweening all parts of the asset of the bubble to fade in.
     dialog.Enabled = true
     bubble.Visible = true
 
-    -- 
-    -- local parsedDialog = DialogModule:parseDialog(dialogs[counter])
-    -- DialogModule:main(parsedDialog, targetNPC.Name, dialogArea)
+    startAnim.Completed:Wait() -- Wait until the animation for it is finish and safely display the texts.
+
+     -- Parsing Dialog and displaying it on the GUI
+    local parsedDialog = DialogModule.parseDialog(self.DIALOGS[self.counter])
+    DialogModule.main(parsedDialog, self.NAME.Name, dialogArea, nil, self)
+end
+
+function NPC:dialogInput(actionName, inputState, _inputObject)
+    if inputState == Enum.UserInputState.Begin  and controlDb then
+        controlDb = false -- To prevent multiple clicks happening at the same time
+        if actionName == "Next" then -- Input for progressing dialog
+
+            -- Function that creates a coroutine for typing and managing affects of the texts so the input function would not get interrupted.
+            local function coroutineFunc()
+                self.counter += 1 -- Keeps track of the current letter in the dialog to not go over the limit. Also so it points to the right letter within the dialog.
+
+                -- Play sound affect for going to the next dialog
+                nextSound:Play()
+
+                 -- Check if the dialog is over or not
+                if self.counter > #self.DIALOGS then
+                    self:dialogFinished() -- If it is over, restore default settings
+                    task.wait(0.3)
+                    controlDb = true
+                    return
+                end
+
+                local parsedDialog = DialogModule.parseDialog(self.DIALOGS[self.counter]) -- Parsing dialog so the main function knwos what to do
+                self.spawn = coroutine.create(function()
+                    dialogArea:ClearAllChildren()
+                    DialogModule.main(parsedDialog, self.NAME.Name, dialogArea, nil, self)
+                end)
+                coroutine.resume(self.spawn)
+            end
+            
+            if self.spawn == nil then -- Seeing if the dialog exists or not
+                coroutineFunc()
+            elseif coroutine.status(self.spawn) == "dead" then -- Seeing if the dialog is finished doing its thing
+                coroutineFunc()
+            else -- If dialog exists and is still playing then skip the dialog
+                DialogModule.skipDialog()
+                controlDb = true
+                return
+            end
+        end
+
+        task.wait(DialogConfig.BUTTON_DEBOUNCE_TIME)
+        controlDb = true
+    end
+end
+
+function NPC:dialogFinished()
+    -- No longer in dialog
+    self.IN_DIALOG = false
+
+    -- Making the UI disapear
+    local bubbleAsset:Folder = bubble.BubbleDesign:GetChildren()[1] -- Getting the one and only children in the folder.
+    print(bubbleAsset)
+    lcl.fadeTransparent(bubbleAsset, 1, Enum.EasingStyle.Cubic, 1) -- Tweening all parts of the asset of the bubble to fade out.
+    task.wait(1) -- Wait till the animation is finished
+    bubbleAsset:Destroy() -- Delete the design in folder "BubbleDesign".
+    dialog.Enabled = false
+    bubble.Visible = false
+
+    -- Reposition cam
+    PlayerModule.resetCamPosition(OGCamPos, Enum.EasingStyle.Cubic, 1)
+    task.wait(1)
+
+    -- Enabling player movements
+    PlayerModule.setToDefault()
+
+    -- Enabling player cam control
+    PlayerModule.resetCam()
+
+    -- Unbinding controls
+    ContextActionService:UnbindAction("Next")
+
+     -- Making the ProxPrompt appears again.
+     self.PP.Enabled = true
+
+    -- Managing variables
+    self.counter = 1
+end
+
+-- Fades every decendent under GuiObj.
+function lcl.fadeTransparent(GuiObj:GuiObject, duration:number, easingStyle:Enum, transparencyLvl:number)
+    local tweenInfo = TweenInfo.new(duration, easingStyle)
+    for _, v in GuiObj:GetChildren() do
+        if v.ImageTransparency then
+            TweenService:Create(v, tweenInfo, {ImageTransparency = transparencyLvl}):Play()
+        end
+    end
 end
 
 return NPC
