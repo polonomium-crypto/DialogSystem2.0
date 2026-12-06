@@ -44,32 +44,4 @@ function DialogHandler.init():nil
     end
 end
 
--- function lcl:_initProxPrompts():nil
---     for _, modFile:ModuleScript in ipairs(DataFolder:GetDescendants()) do   -- Require all module dialog data from Dialog_Data to set up ProxPrompts
---         if modFile:IsA("ModuleScript") then -- Making sure the file we are iterating is a module script
---             local mod
---             local success, errorMessage = pcall(function()  -- Requiring mod file, pcalling just in case file is empty
---                 mod = require(modFile)
---             end)
-
---             if not success then -- Print a error message and continue the requiring the modules
---                 warn(errorMessage)
---                 warn("This file is contained in Dialog_Data.")
---                 continue
---             end
-
---             if type(mod.MODEL) == "nil" then    -- Check if model exists
---                 continue
---             end
-
---             local pp:ProximityPrompt = mod.MODEL:FindFirstChild("ProximityPrompt")
---             if type(pp) == "nil" then   -- Check if proximity prompt exists
---                 continue
---             end
-
---             pp.Triggered:Connect()
---         end
---     end
--- end
-
 return DialogHandler

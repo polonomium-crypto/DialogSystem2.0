@@ -22,6 +22,9 @@ local template = Templates.DialogTemplate
 -- Sound
 local voiceObj = SoundService.DialogSFX.NPCVoice
 
+-- Misc
+local skipDialog = false
+
 -- Configs (Move this to the config file)
 local TEXT_INITIAL_HORIZONTAL_POS = 0
 local TEXT_INITIAL_VERTICAL_SCALE = 0.1665
@@ -29,9 +32,6 @@ local DEFAULT_TEXT_SCALE = 0.4          -- Make sure to change this in "DialogEf
 local DEFAULT_TEXT_SPEED = 0.03         -- The delta time for how fast text is typed. In reality the total delta is this added by MODEL_UP_DUR.
 local SPACE_SCALE = 26                  -- Higher the number the smaller the distance of "space" is.
 local MODEL_UP_DUR = 0.02               -- This is the time to wait for the NPC to bop up
-
--- DeBug
-local DEBUG_ON = true
 -----------------------------------------------------------------------------------------------------------
 
 -- 
@@ -98,11 +98,6 @@ function DialogModule.main(parseDialog:table, targetNPCName:string?, medium:Fram
                 local priorityB = DialogEffectsModule.priorities[b.tagname] or 999
                 return priorityA < priorityB
             end)
-
-             -- For debugging
-            if DEBUG_ON then
-                print(parseDialog)
-            end
         end
 
         text = v["text"]
