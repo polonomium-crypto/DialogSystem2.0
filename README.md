@@ -11,5 +11,4 @@ very easy to customise.
 5. Customisable NPC animations.
 6. Customisable Voices.
 
-At this current state, its no where near complete and some functions can be added or removed.
-Only time shall tell.
+Functional state, will add more things aswell as documentation.
