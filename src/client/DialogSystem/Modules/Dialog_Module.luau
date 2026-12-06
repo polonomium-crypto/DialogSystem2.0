@@ -24,6 +24,7 @@ local voiceObj = SoundService.DialogSFX.NPCVoice
 
 -- Misc
 local skipDialog = false
+local currentLine = 1
 
 -- Configs (Move this to the config file)
 local TEXT_INITIAL_HORIZONTAL_POS = 0
@@ -32,47 +33,77 @@ local DEFAULT_TEXT_SCALE = 0.4          -- Make sure to change this in "DialogEf
 local DEFAULT_TEXT_SPEED = 0.03         -- The delta time for how fast text is typed. In reality the total delta is this added by MODEL_UP_DUR.
 local SPACE_SCALE = 26                  -- Higher the number the smaller the distance of "space" is.
 local MODEL_UP_DUR = 0.02               -- This is the time to wait for the NPC to bop up
+
+local VOID_TAGS = {
+	nl = true,
+    pause = true,
+}
 -----------------------------------------------------------------------------------------------------------
 
--- 
-function DialogModule.parseDialog(dialog:string)
-    local segments = {}
-    local activeTags = {}
-    local currentIndex = 1
+-- Getting the effects applied to the text.
+function DialogModule.parseDialog(dialog: string)
+	local segments = {}
+	local activeTags = {}
+	local currentIndex = 1
 
-    while currentIndex < #dialog do
-        local tagStart, tagEnd = dialog:find("<[^>]+>",currentIndex) -- Getting index of where the tag begins
-        
-        if tagStart then
-            local subLine = dialog:sub(currentIndex, tagStart-1) -- Doing this so we can get the text before the next tag
+	while currentIndex <= #dialog do
+		local tagStart, tagEnd = dialog:find("<[^>]+>", currentIndex) -- Getting the index of the starting and ending of the tag
 
-            if #subLine > 0 then
-                table.insert(segments, {["text"] = subLine, ["format"] = table.clone(activeTags)}) -- Inserting lines before tag into segments
-            end
+		if tagStart then
+			local subLine = dialog:sub(currentIndex, tagStart - 1) -- Getting the text that was before the first tag.
 
-            -- Handling with what to do with text inbetween tags. 
-            if dialog:match("^</", tagStart) then
-                -- Ending tag
-                local tagName = dialog:match("</(%a+)>", tagStart)
-                for i = #activeTags, 1, -1 do
-                    if activeTags[i]["tagname"] == tagName then
-                        table.remove(activeTags, i)
-                    end
-                end
-            else
-                -- Starting tag
-                local tagName, attribute = dialog:match("<(%a+)=?(.-)>", tagStart) 
-                table.insert(activeTags, {["tagname"] = tagName, ["attribute"] = attribute})
-            end
+			if #subLine > 0 then
+				table.insert(segments, {
+					["text"] = subLine,
+					["format"] = table.clone(activeTags),
+				})
+			end
 
-            currentIndex = tagEnd + 1
-        else
-            local subLine = dialog:sub(currentIndex, #dialog)
-            table.insert(segments, {["text"] = subLine, ["format"] = {}})
-            currentIndex = #dialog
-        end
-    end
-    return segments
+			if dialog:match("^</", tagStart) then
+				-- Ending tag
+				local tagName = dialog:match("</(%a+)>", tagStart)
+				for i = #activeTags, 1, -1 do
+					if activeTags[i]["tagname"] == tagName then
+						table.remove(activeTags, i)
+					end
+				end
+			else
+				-- Starting or void/self-closing tag
+				local tagName, attribute = dialog:match("<(%a+)=?(.-)/?>$", tagStart)
+				if not tagName then
+					tagName, attribute = dialog:match("<(%a+)=?(.-)>", tagStart)
+				end
+
+				local isSelfClosing = dialog:sub(tagEnd - 1, tagEnd - 1) == "/"
+				if VOID_TAGS[tagName] or isSelfClosing then -- non closing tags format.
+					table.insert(segments, {
+						["text"] = "",
+						["format"] = {
+							["tagname"] = tagName,
+							["attribute"] = attribute,
+						},
+					})
+				else
+					table.insert(activeTags, {
+						["tagname"] = tagName,
+						["attribute"] = attribute,
+					})
+				end
+			end
+
+			currentIndex = tagEnd + 1
+		else
+			local subLine = dialog:sub(currentIndex, #dialog)
+			if #subLine > 0 then
+				table.insert(segments, {
+					["text"] = subLine,
+					["format"] = table.clone(activeTags),
+				})
+			end
+			break
+		end
+	end
+	return segments
 end
 
 function DialogModule.main(parseDialog:table, targetNPCName:string?, medium:Frame, noModel:boolean?, data:table)
@@ -82,11 +113,6 @@ function DialogModule.main(parseDialog:table, targetNPCName:string?, medium:Fram
     local currentHorizontalPos = 0
     local mediumSize = medium.AbsoluteSize
 
-    -- Initializ aniamtion for the model of the NPC
-    if not noModel then
-        DialogEffectsModule:moveModelInit(targetNPCName)
-    end
-    
     -- retrieving format and text applying affects and positioning texts
     for _, v in parseDialog do
         if v["format"] then
@@ -100,10 +126,23 @@ function DialogModule.main(parseDialog:table, targetNPCName:string?, medium:Fram
             end)
         end
 
+        -- Creating newline
+        if format["tagname"] == "nl" then
+            hasChangedLine = true
+            currentHorizontalPos = 0
+            currentLine += 1
+            currentVerticlePos = 0.333 * (currentLine - 1) -- Attribute is the line its on. 0.333 is the scale its separated in.
+            continue
+        end
+
+        if format["tagname"] == "pause" then
+            task.wait(tonumber(format["attribute"]))
+            continue
+        end
+
         text = v["text"]
 
         for _,letter:string in text:split("") do
-
             -- Create text
             local uiLetter = DialogModule.createText(letter, medium) -- Creating a new letter from the template.
 
@@ -148,32 +187,10 @@ function DialogModule.main(parseDialog:table, targetNPCName:string?, medium:Fram
             end
             ----------------------------------------------------------------------------------------------------------------
 
-            -- Creating newline
-            if not hasChangedLine then
-                for _, v in format do
-                    local tagName = v["tagname"]
-                    local attribute = v["attribute"]
-
-                    if tagName == "newline" then
-                        hasChangedLine = true
-                        currentHorizontalPos = 0
-                        currentVerticlePos = 0.333 * (attribute - 1) -- Attribute is the line its on. 0.333 is the scale its separated in.
-                        break
-                    end
-                end
-            end
-
             -- Getting affect data and applying them.
-            for _, v in format do
-                local tagName = v["tagname"]
-                local attribute = v["attribute"]
-
-                if tagName == "newline" then
-                    hasChangedLine = true
-                    currentHorizontalPos = 0
-                    currentVerticlePos = 0.333 * (attribute - 1) -- Attribute is the line its on. 0.333 is the scale its separated in.
-                    continue
-                end
+            for _, v2 in format do
+                local tagName = v2["tagname"]
+                local attribute = v2["attribute"]
 
                 -- Skipping newline so because it is handled in positionManager
                 if tagName == "size" or tagName == "font" or tagName == "scaleSize" then
@@ -194,19 +211,14 @@ function DialogModule.main(parseDialog:table, targetNPCName:string?, medium:Fram
             end
 
             if not(letter == " " or letter == ".") and not skipDialog and not noModel then
-                -- Moving the model up
-                DialogEffectsModule:moveModel(true)
-
                 -- Retrieve sound and plays sound
                 task.spawn(function()
                     DialogModule.playSound(data)
-                    task.wait(MODEL_UP_DUR)
-                    DialogEffectsModule:moveModel(false)
                 end)
             end
+
             if skipDialog and not noModel then
-            elseif textPauseDur then
-                task.wait(textPauseDur)
+                --Empty for no delay/
             else
                 task.wait(DEFAULT_TEXT_SPEED)
             end 
@@ -222,7 +234,7 @@ function DialogModule.main(parseDialog:table, targetNPCName:string?, medium:Fram
     currentVerticlePos = 0
     hasChangedLine = false
     skipDialog = false
-    DialogEffectsModule:cleanUpMoveModel()
+    currentLine = 1
 end
 
 function DialogModule.createText(letter:string, medium)

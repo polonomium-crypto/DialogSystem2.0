@@ -27,8 +27,8 @@ dialogData = {
     BUBBLE_DESIGN = BubbleDesigns.Default,
     DEFAULT_FONT = Enum.Font.GothamBlack,
     DIALOGS = {
-        "<wave>Hey I'm the big Dummy.<newline=2> </newline>nice to meet you.</wave>",
-        "<shake>Hope ya enjoy the demo!</shake>"
+        "Hey I'm the <wave>big Dummy</wave>.<nl>Nice to meet you.",
+        "Hope ya enjoy the <shake>demo!</shake>"
     },
     CAM_OFFSET = CFrame.new(5,2,5),
     CAM_POSITION_DURATION = 1,

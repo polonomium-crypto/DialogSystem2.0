@@ -1,4 +1,5 @@
 --[[
+    Connected Discord-Github
     #Notes:
         1. Make sure the bubble design are in one folder.
         2. The folder "BubbleDesigns" should only contain 1 folder when in use.
@@ -19,7 +20,7 @@ local PlayerModule = require(Modules.Player_Module)
 local DialogConfig = require(Configs.Dialog_Config)
 
 -- [Types]
-export type NPC = {
+type NPC = {
     NAME: string,
     MDOEL: Model,
     PP: ProximityPrompt,
@@ -73,7 +74,7 @@ function NPC.new(data:table)
     local self:NPC = setmetatable({}, NPC)
 
     -- First checking for necessities before creating new NPC obj
-    if type(data.MODEL:FindFirstChild("DialogPoint")) == "nil" then -- Checking to see if dialogPoint is in the model
+    if type(data.MODEL:WaitForChild("DialogPoint")) == "nil" then -- Checking to see if dialogPoint is in the model
         warn("Could not find 'DialogPoint' part in model", data.MODEL)
         return
     end

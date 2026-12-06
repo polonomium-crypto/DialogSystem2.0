@@ -128,7 +128,7 @@ function shared.wave(letter:TextLabel)
 end
 
 -- Changes the color of the letter
-function shared.color(letter:TextLabel, color)
+function shared.clr(letter:TextLabel, color)
     letter.TextColor3 = COLORS[color]
 end
 
@@ -152,13 +152,8 @@ function shared.stroke(letter:TextLabel, color:string?) -- color in Hex
     end
 end
 
--- Pauses printing text for a specified amount of time
-function shared.pause(letter:TextLabel, duration:string)
-    return tonumber(duration)
-end
-
 -- enlarge appearance animation for when typewriting
-function shared.typewriterEnlarge(letter:TextLabel)
+function shared.TWE(letter:TextLabel)
     -- Initial variables
     local ogTextSize = letter.TextSize
     
@@ -181,7 +176,7 @@ function shared.typewriterEnlarge(letter:TextLabel)
 end
 
 -- fade and fall animation for typewriting
-function shared.typewriterFadeFall(letter:TextLabel)
+function shared.TWFF(letter:TextLabel)
     -- Initial variables
     local ogPosition = letter.Position
 
@@ -228,46 +223,6 @@ function shared.scaleSize(letter:TextLabel, TextScale:IntValue?, mediumSize:Vect
     -- Scaling letters relative to the frame that the letter is in
     letter.Size = UDim2.fromScale(xScale, TextScale)
     letter.TextScaled = true
-end
-
-function shared:moveModelInit(nameOfNPC:string)
-    -- Getting the model
-    -- for _, model:Model in NPCModels:GetChildren() do
-    --     if model.Name == nameOfNPC then
-    --         targetNPCModel = model
-    --         if model:IsA("Model") then
-    --             ogModelPosition = model.PrimaryPart.CFrame
-    --         else
-    --             ogModelPosition = model.Position
-    --         end
-    --         return
-    --     end
-    -- end
-end
-
-function shared:moveModel(up:boolean)
-    if targetNPCModel == nil then
-        return
-    end
-
-    if up then
-        if targetNPCModel:IsA("Model") then
-            targetNPCModel:PivotTo(ogModelPosition * CFrame.new(Vector3.yAxis * UP_DIST))
-        else
-            targetNPCModel.Position += Vector3.yAxis * UP_DIST
-        end
-    else
-        if targetNPCModel:IsA("Model") then
-            targetNPCModel:PivotTo(ogModelPosition)
-        else
-            targetNPCModel.Position = ogModelPosition
-        end
-    end
-end
-
-function shared:cleanUpMoveModel()
-    targetNPCModel = nil
-    ogModelPosition = nil
 end
 
 return shared
