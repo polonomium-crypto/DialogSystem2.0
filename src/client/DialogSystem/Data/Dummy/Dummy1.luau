@@ -30,8 +30,7 @@ dialogData = {
         "Hey I'm the <wave>big Dummy</wave>.<nl>Nice to meet you.",
         "Hope ya enjoy the <shake>demo!</shake>"
     },
-    CAM_OFFSET = CFrame.new(5,2,5),
-    CAM_POSITION_DURATION = 1,
+    CAM_OFFSET = CFrame.new(5,3,5),
 }
 
 return dialogData

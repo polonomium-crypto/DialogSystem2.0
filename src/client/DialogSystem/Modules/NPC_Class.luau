@@ -23,7 +23,7 @@ local DialogConfig = require(Configs.Dialog_Config)
 -- [Types]
 type Dialog = {
     NAME: string,
-    MDOEL: Model,
+    MODEL: Model,
     PP: ProximityPrompt,
     VOICE: table,
     BUBBLE_DESIGN: Folder,
@@ -78,37 +78,41 @@ local OGCamPos:CFrame -- The original position of the camera.
 function Dialog.new(data:table)
     local self:Dialog = setmetatable({}, Dialog)
 
-    -- First checking for necessities before creating new NPC obj
-    if type(data.MODEL:WaitForChild("DialogPoint")) == "nil" then -- Checking to see if dialogPoint is in the model
-        warn("Could not find 'DialogPoint' part in model", data.MODEL)
-        return
-    end
-
-    if type(data.MODEL.DialogPoint:FindFirstChild("ProximityPrompt")) == "nil" then -- Checking if ProxPrompt is in it.
-        warn("Could not find 'ProximityPrompt'", data.MODEL)
-        return
-    end
-
     -- Character Configs
     self.NAME = data.NAME
     self.MODEL = data.MODEL
-    self.PP = data.MODEL.DialogPoint.ProximityPrompt
     self.VOICE = data.VOICE
     self.BUBBLE_DESIGN = data.BUBBLE_DESIGN
     self.DEFAULT_FONT = data.DEFAULT_FONT
     self.DIALOGS = data.DIALOGS
-    self.CAM_POSITION_DURATION = data.CAM_POSITION_DURATION
     self.CAM_OFFSET = data.CAM_OFFSET
 
     -- Local Variables
     self.STATE = "idle"
     self.counter = 1
-    self.spawn = nil -- Thread 
+    self.spawn = nil -- Thread
+
+    -- Initializing ProxPrompt
+    if self.MODEL.PrimaryPart then
+        self:InitProxPrompt()
+    else
+        warn("Could not find the primary part for model '", self.MODEL, ".")
+    end
+
+    return self
+end
+
+function Dialog:InitProxPrompt()
+    local primaryPart = self.MODEL.PrimaryPart
+    self.PP = Instance.new("ProximityPrompt")
+
+    -- Initializing the proximity prompt
+    self.PP.Parent = primaryPart
+    self.PP.UIOffset = DialogConfig.PROX_PROMPT_OFFSET
+    self.PP.RequiresLineOfSight = false
 
     -- Binding ProxPrompts to their dialog events
     self.PP.Triggered:Connect(function () self:startUp() end)
-
-    return self
 end
 
 -- Starts the dialog, by first initializing, setting the state of the NPC and then manages progression
@@ -123,8 +127,8 @@ function Dialog:startUp()
     -- Disabling players control of cam and position the cam
     cam.CameraType = Enum.CameraType.Scriptable
     OGCamPos = cam.CFrame
-    local targetNPC = self.MODEL:FindFirstChild("DialogPoint")
-    local positionCamTweenInfo = TweenInfo.new(self.CAM_POSITION_DURATION, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut)
+    local targetNPC = self.MODEL.PrimaryPart
+    local positionCamTweenInfo = TweenInfo.new(DialogConfig.CAM_POSITION_DURATION, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut)
     local pos = targetNPC.CFrame.LookVector * self.CAM_OFFSET.X + targetNPC.CFrame.RightVector * self.CAM_OFFSET.Z + targetNPC.CFrame.UpVector * self.CAM_OFFSET.Y + targetNPC.Position --Positioning the cam relative to the dialog Point
     local positionCamGoal = {CFrame = CFrame.lookAt(pos, targetNPC.Position)}   -- Making sure the camera is looking at the NPC
     local camMoveTween = TweenService:Create(cam, positionCamTweenInfo, positionCamGoal)

@@ -23,6 +23,9 @@ DialogConfig = {
     NEXT_SOUND_VOL = 0.1,
     BUBBLE_DISAPPEAR_VOL = 0.5,
 
+    -- Proximity Prompt configs
+    PROX_PROMPT_OFFSET = Vector2.new(0,100), -- The position of the proximity prompt where it would be located relative to the position of the primary part of the model.
+
     -- UI config
     TRANSITION_DUR = 0.2, -- The duration of the transition for dialog going to the next dialog.
     TRANSITION_OUT_POS = UDim2.fromScale(0, -0.5), -- Transitioning position.

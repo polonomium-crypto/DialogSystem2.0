@@ -31,7 +31,6 @@ dialogData = {
         "<nl>Fear me"
     },
     CAM_OFFSET = CFrame.new(5,2,-5),
-    CAM_POSITION_DURATION = 1,
 }
 
 return dialogData

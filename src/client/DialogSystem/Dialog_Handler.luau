@@ -39,7 +39,11 @@ function DialogHandler.init():nil
                 modData = require(modFile)
             end)
 
-            local newNPC = NPCClass.new(modData)
+            if success then
+                local newNPC = NPCClass.new(modData)
+            else
+                print(errorMessage)
+            end
         end
     end
 end
