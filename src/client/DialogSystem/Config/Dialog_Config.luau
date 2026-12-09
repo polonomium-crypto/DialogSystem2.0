@@ -24,7 +24,7 @@ DialogConfig = {
     BUBBLE_DISAPPEAR_VOL = 0.5,
 
     -- UI config
-    TRANSITION_DUR = 0.5, -- The duration of the transition for dialog going to the next dialog.
+    TRANSITION_DUR = 0.2, -- The duration of the transition for dialog going to the next dialog.
     TRANSITION_OUT_POS = UDim2.fromScale(0, -0.5), -- Transitioning position.
     FADE_DUR = 1, -- The duration for the bubble to fade in and out
     BUBBLE_MOVE_DUR = 1,

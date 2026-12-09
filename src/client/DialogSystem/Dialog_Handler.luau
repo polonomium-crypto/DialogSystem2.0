@@ -31,7 +31,7 @@ function DialogHandler.init():nil
     bubbleAppearSound.Volume    = DialogConfig.BUBBLE_APPEAR_VOL
     bubbleDisapperSound.Volume  = DialogConfig.BUBBLE_DISAPPEAR_VOL
 
-    -- lcl:_initProxPrompts()   -- Initializes proximity prompts for all dialog
+    -- Initializes proximity prompts for all dialog
     for _, modFile:ModuleScript in ipairs(DataFolder:GetDescendants()) do
         if modFile:IsA("ModuleScript") then -- Making sure the file we are iterating is a module script
             local modData

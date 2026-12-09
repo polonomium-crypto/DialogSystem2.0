@@ -1,3 +1,4 @@
+--!strict
 --[[
     Connected Discord-Github
     #Notes:
@@ -20,7 +21,7 @@ local PlayerModule = require(Modules.Player_Module)
 local DialogConfig = require(Configs.Dialog_Config)
 
 -- [Types]
-type NPC = {
+type Dialog = {
     NAME: string,
     MDOEL: Model,
     PP: ProximityPrompt,
@@ -28,17 +29,21 @@ type NPC = {
     BUBBLE_DESIGN: Folder,
     DEFAULT_FONT: string,
     DIALOGS: table,
-    IN_DIALOG: boolean,
+    STATE: string,
     CAM_POSITION_DURATION: number,
     CAM_OFFSET: CFrame,
 
     counter:IntValue,
     spawn:thread,
 }
+type stateHandler = {
+    Enter: ((npc:Dialog) -> ())?,
+    Exit: ((npc:Dialog) -> ())?
+}
 
 -- [General variables] --------------------------------------------------------------------------
-local NPC:NPC = {}  -- NPC being type NPC is weird to look at lol
-NPC.__index = NPC
+local Dialog:Dialog = {} 
+Dialog.__index = Dialog
 
 local lcl = {} -- Local functions
 
@@ -70,8 +75,8 @@ local controlDb = true -- Debounce so button press doesn't happene multiple time
 local OGCamPos:CFrame -- The original position of the camera.
 -------------------------------------------------------------------------------------------------
 
-function NPC.new(data:table)
-    local self:NPC = setmetatable({}, NPC)
+function Dialog.new(data:table)
+    local self:Dialog = setmetatable({}, Dialog)
 
     -- First checking for necessities before creating new NPC obj
     if type(data.MODEL:WaitForChild("DialogPoint")) == "nil" then -- Checking to see if dialogPoint is in the model
@@ -96,7 +101,7 @@ function NPC.new(data:table)
     self.CAM_OFFSET = data.CAM_OFFSET
 
     -- Local Variables
-    self.IN_DIALOG = false
+    self.STATE = "idle"
     self.counter = 1
     self.spawn = nil -- Thread 
 
@@ -107,14 +112,13 @@ function NPC.new(data:table)
 end
 
 -- Starts the dialog, by first initializing, setting the state of the NPC and then manages progression
-function NPC:startUp()
+function Dialog:startUp()
     -- Disabling player movements so they can't go running off into the ether
     humanoid.WalkSpeed = 0
     humanoid.JumpPower = 0
     humanoid.JumpHeight = 0
 
     self.PP.Enabled = false -- Disabling Proximity Prompt
-    self.IN_DIALOG = true -- Setting the state of NPC to be in dialog
 
     -- Disabling players control of cam and position the cam
     cam.CameraType = Enum.CameraType.Scriptable
@@ -135,10 +139,13 @@ function NPC:startUp()
     bubble.Position = bubble.Position + UDim2.fromScale(0,0.1) -- Initializing the position of the bubble for animation.
     local bubbleAsset = self.BUBBLE_DESIGN:Clone()-- Initializing the look of the dialog bubble.
     bubbleAsset.Parent = bubble.BubbleDesign
-    for _, img:ImageLabel in bubbleAsset:GetChildren() do -- Making sure the bubble is visible.
+    for _, img:ImageLabel in bubbleAsset:GetChildren() do -- Making sure the bubble is visible and making it transparent.
         if img:IsA("ImageLabel") then
             img.Visible = true
             img.ImageTransparency = 1
+        elseif img:IsA("Frame") then
+            img.Visible = true
+            img.BackgroundTransparency = 1
         else
             warn("Hey this is supposed to be a GUI object type only area. >:(")
             warn("Failed to load in bubble design.")
@@ -173,7 +180,7 @@ function NPC:startUp()
     ContextActionService:BindAction("Next", function(actionName, inputState) self:dialogInput(actionName, inputState) end, true, Enum.UserInputType.MouseButton1)
 end
 
-function NPC:dialogInput(actionName, inputState, _inputObject)
+function Dialog:dialogInput(actionName, inputState, _inputObject)
     if inputState == Enum.UserInputState.Begin  and controlDb then
         controlDb = false -- To prevent multiple clicks happening at the same time
         if actionName == "Next" then -- Input for progressing dialog
@@ -193,7 +200,9 @@ function NPC:dialogInput(actionName, inputState, _inputObject)
                 local parsedDialog = DialogModule.parseDialog(self.DIALOGS[self.counter]) -- Parsing dialog so the main function knwos what to do
                 self.spawn = coroutine.create(function()
                     dialogArea:ClearAllChildren()
+                     -- Changing state to conversing when conversation starts.
                     DialogModule.main(parsedDialog, self.NAME.Name, dialogArea, nil, self)
+                    self.STATE = "idle" -- Chaning state to idle after conversation is over.
                 end)
                 coroutine.resume(self.spawn)
             end
@@ -218,7 +227,7 @@ function NPC:dialogInput(actionName, inputState, _inputObject)
     end
 end
 
-function NPC:dialogFinished()
+function Dialog:dialogFinished()
     -- Unbinding controls
     ContextActionService:UnbindAction("Next")
 
@@ -257,12 +266,49 @@ function NPC:dialogFinished()
     self.counter = 1
 end
 
+local states: {[string]: stateHandler} = {
+    idle = {
+        Enter = function(npc: Dialog)
+            print("Bazinga")
+        end
+    }
+}
+
+function Dialog:CanTransitionTo(nextState:string):boolean
+    if self.STATE == nextState then -- Checking if current state is the same.
+        return false
+    end
+end
+
+function Dialog:TransitionState(nextState:string)
+    if self:CanTransitionTo(nextState) then -- Checking if the NPC can change states.
+        return
+    end
+
+    -- Exiting old state.
+    local prevState = self.STATE
+    local prevHandler = states[prevState]
+    if prevHandler and prevHandler.Exit then
+        prevHandler.Exit(self)
+    end
+
+    self.STATE = nextState
+
+    -- Entering new state.
+    local nextHandler = states[nextState]
+    if nextHandler and nextHandler.Enter then
+        nextHandler.Enter(self)
+    end
+end
+
 -- Fades every decendent under GuiObj.
 function lcl.fadeTransparent(GuiObj:GuiObject, duration:number, easingStyle:Enum, transparencyLvl:number)
     local tweenInfo = TweenInfo.new(duration, easingStyle)
-    for _, v in GuiObj:GetChildren() do
-        if v.ImageTransparency then
+    for _, v:GuiObject in GuiObj:GetChildren() do
+        if v:IsA("ImageLabel") then
             TweenService:Create(v, tweenInfo, {ImageTransparency = transparencyLvl}):Play()
+        elseif v:IsA("Frame") then
+            TweenService:Create(v, tweenInfo, {BackgroundTransparency = transparencyLvl}):Play()
         end
     end
 end
@@ -284,4 +330,4 @@ function lcl.transition()
     dialogWrapper.ClipsDescendants = false -- Making sure the effects acts as it should
 end
 
-return NPC
+return Dialog
