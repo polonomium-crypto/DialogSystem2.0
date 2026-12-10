@@ -19,9 +19,10 @@ local Configs = script.Parent.Parent.Config
 local DialogModule = require(Modules.Dialog_Module)
 local PlayerModule = require(Modules.Player_Module)
 local DialogConfig = require(Configs.Dialog_Config)
+local AnimationHandler = require(Modules.AnimationHandler)
 
 -- [Types]
-type Dialog = {
+export type Dialog = {
     NAME: string,
     MODEL: Model,
     PP: ProximityPrompt,
@@ -30,17 +31,16 @@ type Dialog = {
     DEFAULT_FONT: string,
     DIALOGS: table,
     STATE: string,
-    CAM_POSITION_DURATION: number,
     CAM_OFFSET: CFrame,
 
     counter:IntValue,
     spawn:thread,
+    tracks:{[string]: AnimationTrack},
 }
 type stateHandler = {
     Enter: ((npc:Dialog) -> ())?,
     Exit: ((npc:Dialog) -> ())?
 }
-
 -- [General variables] --------------------------------------------------------------------------
 local Dialog:Dialog = {} 
 Dialog.__index = Dialog
@@ -70,33 +70,76 @@ local DialogSFX = SoundService.DialogSFX
 local bubbleAppearSound = DialogSFX.BubbleAppear
 local nextSound = DialogSFX.Next
 
+-- Necessary data from data files
+local necessities = {
+    "NAME",
+    "MODEL",
+    "VOICE",
+    "BUBBLE_DESIGN",
+    "DEFAULT_FONT",
+    "DIALOGS",
+    "CAM_OFFSET",
+}
+
 -- Misc variables
 local controlDb = true -- Debounce so button press doesn't happene multiple times in a short time.
 local OGCamPos:CFrame -- The original position of the camera.
 -------------------------------------------------------------------------------------------------
 
+local States: {[string]: stateHandler} = { -- States of NPC in dialog.
+    idle = {
+        Enter = function(npc: Dialog)
+            if npc.tracks then
+                AnimationHandler.StopAnim(npc.tracks)
+                AnimationHandler.PlayAnim("idle", npc.tracks)
+            end
+        end
+    },
+    conversing = {
+        Enter = function(npc:Dialog)
+            if npc.tracks then
+                AnimationHandler.StopAnim(npc.tracks)
+                AnimationHandler.PlayAnim("conversing", npc.tracks)
+            end
+        end
+    }
+}
+
 function Dialog.new(data:table)
     local self:Dialog = setmetatable({}, Dialog)
 
-    -- Character Configs
-    self.NAME = data.NAME
-    self.MODEL = data.MODEL
-    self.VOICE = data.VOICE
-    self.BUBBLE_DESIGN = data.BUBBLE_DESIGN
-    self.DEFAULT_FONT = data.DEFAULT_FONT
-    self.DIALOGS = data.DIALOGS
-    self.CAM_OFFSET = data.CAM_OFFSET
+    -- Initializing character data
+    for _, name in necessities do
+        if data[name] then
+            self[name] = data[name]
+        else
+            warn("Creating dialog failed. Missing data: "..name)
+            self = nil -- Removing to avoid any data leaks.
+            return false
+        end
+    end
 
     -- Local Variables
     self.STATE = "idle"
     self.counter = 1
     self.spawn = nil -- Thread
 
+    -- Initializing animations
+    if data.ANIMATIONS then
+        self.tracks = AnimationHandler.InitAnimations(self.MODEL, data.ANIMATIONS)
+    end
+
+    -- Starting up the state machine.
+    local firstState = States[self.STATE]
+    if firstState and firstState.Enter then
+        firstState.Enter(self)
+    end
+
     -- Initializing ProxPrompt
     if self.MODEL.PrimaryPart then
         self:InitProxPrompt()
     else
-        warn("Could not find the primary part for model '", self.MODEL, ".")
+        warn("Could not find the primary part for model '", self.MODEL, "'.")
     end
 
     return self
@@ -163,9 +206,6 @@ function Dialog:startUp()
     local startingBubbleGoal = {Position = bubble.Position + UDim2.fromScale(0, -0.1)}
     local startAnim = TweenService:Create(bubble, startingTweenInfo, startingBubbleGoal) -- Tweening the bubble to come in from the buttom.
     startAnim:Play()
-    -- for _, v:ImageLabel in bubbleAsset:GetChildren() do
-    --     TweenService:Create(v, startingTweenInfo, startingAssetGoal):Play() 
-    -- end
     lcl.fadeTransparent(bubbleAsset, DialogConfig.FADE_DUR, Enum.EasingStyle.Cubic, 0) -- Tweening all parts of the asset of the bubble to fade in.
     dialog.Enabled = true
     bubble.Visible = true
@@ -176,7 +216,9 @@ function Dialog:startUp()
     local parsedDialog = DialogModule.parseDialog(self.DIALOGS[self.counter])
     self.spawn = coroutine.create(function()
         dialogArea:ClearAllChildren()
+        self:TransitionState("conversing") -- Changing state to conversing.
         DialogModule.main(parsedDialog, self.NAME.Name, dialogArea, nil, self)
+        self:TransitionState("idle")
     end)
     coroutine.resume(self.spawn)
 
@@ -201,12 +243,14 @@ function Dialog:dialogInput(actionName, inputState, _inputObject)
                     return
                 end
 
+                self:TransitionState("conversing") -- Changing states
+
                 local parsedDialog = DialogModule.parseDialog(self.DIALOGS[self.counter]) -- Parsing dialog so the main function knwos what to do
                 self.spawn = coroutine.create(function()
                     dialogArea:ClearAllChildren()
                      -- Changing state to conversing when conversation starts.
-                    DialogModule.main(parsedDialog, self.NAME.Name, dialogArea, nil, self)
-                    self.STATE = "idle" -- Chaning state to idle after conversation is over.
+                    DialogModule.main(parsedDialog, self.NAME, dialogArea, nil, self)
+                    self:TransitionState("idle")
                 end)
                 coroutine.resume(self.spawn)
             end
@@ -220,6 +264,7 @@ function Dialog:dialogInput(actionName, inputState, _inputObject)
                 end
                 coroutineFunc()
             else -- If dialog exists and is still playing then skip the dialog
+                self:TransitionState("idle")
                 DialogModule.skipDialog()
                 controlDb = true
                 return
@@ -270,14 +315,6 @@ function Dialog:dialogFinished()
     self.counter = 1
 end
 
-local states: {[string]: stateHandler} = {
-    idle = {
-        Enter = function(npc: Dialog)
-            print("Bazinga")
-        end
-    }
-}
-
 function Dialog:CanTransitionTo(nextState:string):boolean
     if self.STATE == nextState then -- Checking if current state is the same.
         return false
@@ -291,7 +328,7 @@ function Dialog:TransitionState(nextState:string)
 
     -- Exiting old state.
     local prevState = self.STATE
-    local prevHandler = states[prevState]
+    local prevHandler = States[prevState]
     if prevHandler and prevHandler.Exit then
         prevHandler.Exit(self)
     end
@@ -299,7 +336,7 @@ function Dialog:TransitionState(nextState:string)
     self.STATE = nextState
 
     -- Entering new state.
-    local nextHandler = states[nextState]
+    local nextHandler = States[nextState]
     if nextHandler and nextHandler.Enter then
         nextHandler.Enter(self)
     end

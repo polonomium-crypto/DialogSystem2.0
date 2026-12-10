@@ -31,6 +31,10 @@ dialogData = {
         "Hope ya enjoy the <shake>demo!</shake>"
     },
     CAM_OFFSET = CFrame.new(5,3,5),
+    ANIMATIONS = {
+        idle = "rbxassetid://106425236656918",
+        conversing = "rbxassetid://129017247456620",
+    }
 }
 
 return dialogData

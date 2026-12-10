@@ -8,7 +8,7 @@ local Modules       = script.Parent.Modules
 local Config        = script.Parent.Config
 local DataFolder    = script.Parent.Data
 local DialogConfig  = require(Config.Dialog_Config)
-local NPCClass      = require(Modules.NPC_Class)
+local DialogClass      = require(Modules.Dialog_Class)
 
 -- [General variables] ------------------------------------------------------------------------------------
 local DialogHandler = {}
@@ -19,6 +19,9 @@ local DialogSFXFolder = SoundService.DialogSFX
 local nextSound = DialogSFXFolder.Next
 local bubbleAppearSound = DialogSFXFolder.BubbleAppear
 local bubbleDisapperSound = DialogSFXFolder.BubbleDisappear
+
+-- Misc
+local DEBUG = true
 -----------------------------------------------------------------------------------------------------------
 
 function DialogHandler.init():nil
@@ -40,7 +43,15 @@ function DialogHandler.init():nil
             end)
 
             if success then
-                local newNPC = NPCClass.new(modData)
+                local newNPC = DialogClass.new(modData)
+
+                if DEBUG then
+                    if newNPC then
+                        print("Successfully loaded: "..modFile.Name)
+                    else
+                        warn("Unsuccessful at loading: "..modFile.Name)
+                    end
+                end
             else
                 print(errorMessage)
             end
