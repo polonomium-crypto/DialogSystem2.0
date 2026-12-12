@@ -52,16 +52,15 @@ function DialogModule.parseDialog(dialog: string)
 		if tagStart then
 			local subLine = dialog:sub(currentIndex, tagStart - 1) -- Getting the text that was before the first tag.
 
-			if #subLine > 0 then
+			if #subLine > 0 then -- If the number of text before the tag is more then 0, insert it into the text list.
 				table.insert(segments, {
 					["text"] = subLine,
 					["format"] = table.clone(activeTags),
 				})
 			end
 
-			if dialog:match("^</", tagStart) then
-				-- Ending tag
-				local tagName = dialog:match("</(%a+)>", tagStart)
+			if dialog:match("^</", tagStart) then -- Removing the effect of the tag when closing tag comes.
+				local tagName = dialog:match("</(%a+)>", tagStart) -- Getting the tag name of the closing tag.
 				for i = #activeTags, 1, -1 do
 					if activeTags[i]["tagname"] == tagName then
 						table.remove(activeTags, i)
@@ -103,6 +102,7 @@ function DialogModule.parseDialog(dialog: string)
 			break
 		end
 	end
+
 	return segments
 end
 

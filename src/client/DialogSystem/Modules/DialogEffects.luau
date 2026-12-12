@@ -127,9 +127,9 @@ function shared.wave(letter:TextLabel)
     end
 end
 
--- Changes the color of the letter
+-- Changes the color of the letter. Make sure the color parameter is in hexadecimal.
 function shared.clr(letter:TextLabel, color)
-    letter.TextColor3 = COLORS[color]
+    letter.TextColor3 = Color3.fromHex(color)
 end
 
 function shared.font(letter:TextLabel, attribute)

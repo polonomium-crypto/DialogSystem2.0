@@ -126,7 +126,7 @@ function Dialog.new(data:table)
 
     -- Initializing animations
     if data.ANIMATIONS then
-        self.tracks = AnimationHandler.InitAnimations(self.MODEL, data.ANIMATIONS)
+        self.tracks = AnimationHandler.InitAnimations(self.MODEL, data.ANIMATIONS) -- Initializing animation tracks and saving them.
     end
 
     -- Starting up the state machine.

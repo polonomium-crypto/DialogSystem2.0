@@ -28,13 +28,12 @@ dialogData = {
     DEFAULT_FONT = Enum.Font.GothamBlack,
     DIALOGS = {
         "Hey I'm the <wave>big Dummy</wave>.<nl>Nice to meet you.",
-        "Hope ya enjoy the <shake>demo!</shake>"
+        "Hope ya <clr=#EA3433>enjoy</clr> the <shake>demo!</shake>"
     },
     CAM_OFFSET = CFrame.new(5,3,5),
     ANIMATIONS = {
-        idle = "rbxassetid://106425236656918",
-        conversing = "rbxassetid://129017247456620",
+        idle = "rbxassetid://123006257869365",
+        conversing = "rbxassetid://108377493186003",
     }
 }
-
 return dialogData
