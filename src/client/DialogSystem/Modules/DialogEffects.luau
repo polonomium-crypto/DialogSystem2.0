@@ -129,7 +129,7 @@ end
 
 -- Changes the color of the letter. Make sure the color parameter is in hexadecimal.
 function shared.clr(letter:TextLabel, color)
-    letter.TextColor3 = Color3.fromHex(color)
+    letter.TextColor3 = COLORS[color]
 end
 
 function shared.font(letter:TextLabel, attribute)

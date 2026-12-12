@@ -28,7 +28,7 @@ dialogData = {
     DEFAULT_FONT = Enum.Font.GothamBlack,
     DIALOGS = {
         "Hey I'm the <wave>big Dummy</wave>.<nl>Nice to meet you.",
-        "Hope ya <clr=#EA3433>enjoy</clr> the <shake>demo!</shake>"
+        "Hope ya <clr=red>enjoy</clr> the <shake>demo!</shake>"
     },
     CAM_OFFSET = CFrame.new(5,3,5),
     ANIMATIONS = {

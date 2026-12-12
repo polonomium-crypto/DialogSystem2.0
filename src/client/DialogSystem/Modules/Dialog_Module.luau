@@ -49,15 +49,22 @@ function DialogModule.parseDialog(dialog: string)
 	while currentIndex <= #dialog do
 		local tagStart, tagEnd = dialog:find("<[^>]+>", currentIndex) -- Getting the index of the starting and ending of the tag
 
-		if tagStart then
+		if tagStart then -- If there is any tag to begin with.
 			local subLine = dialog:sub(currentIndex, tagStart - 1) -- Getting the text that was before the first tag.
 
-			if #subLine > 0 then -- If the number of text before the tag is more then 0, insert it into the text list.
+			if #subLine > 0 then -- If there are text before the first tag, insert it into the text list.
 				table.insert(segments, {
 					["text"] = subLine,
 					["format"] = table.clone(activeTags),
 				})
 			end
+            print(subLine)
+
+            -- local tagName, attribute = dialog:match("<(%a+)=?(.-)>", tagStart) -- Extracting data from the tag.
+            -- table.insert(activeTags, { -- Inserting it into list for management.
+            --     ["tagname"] = tagName,
+            --     ["attribute"] = attribute
+            -- })
 
 			if dialog:match("^</", tagStart) then -- Removing the effect of the tag when closing tag comes.
 				local tagName = dialog:match("</(%a+)>", tagStart) -- Getting the tag name of the closing tag.
@@ -72,7 +79,7 @@ function DialogModule.parseDialog(dialog: string)
 				if not tagName then
 					tagName, attribute = dialog:match("<(%a+)=?(.-)>", tagStart)
 				end
-
+                print(tagName, attribute)
 				local isSelfClosing = dialog:sub(tagEnd - 1, tagEnd - 1) == "/"
 				if VOID_TAGS[tagName] or isSelfClosing then -- non closing tags format.
 					table.insert(segments, {
@@ -92,7 +99,7 @@ function DialogModule.parseDialog(dialog: string)
 
 			currentIndex = tagEnd + 1
 		else
-			local subLine = dialog:sub(currentIndex, #dialog)
+			local subLine = dialog:sub(currentIndex, #dialog) -- Getting rest of the remaining text and saving them into the table, if it exists.
 			if #subLine > 0 then
 				table.insert(segments, {
 					["text"] = subLine,
